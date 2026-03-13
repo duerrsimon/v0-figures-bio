@@ -1,0 +1,157 @@
+"use client"
+
+import { useState } from "react"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
+import { Search, Filter, Sparkles } from "lucide-react"
+import Link from "next/link"
+import { illustrations, disciplines, licenses } from "@/lib/data"
+import { InteractiveIllustration } from "@/components/interactive-illustrations"
+import { ReviewBadge } from "@/components/review-badge"
+
+export function IllustrationGrid() {
+  const [searchTerm, setSearchTerm] = useState("")
+  const [selectedDiscipline, setSelectedDiscipline] = useState("all")
+  const [selectedLicense, setSelectedLicense] = useState("all")
+
+  const filteredIllustrations = illustrations.filter((item) => {
+    const matchesSearch =
+      item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.description.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesDiscipline = selectedDiscipline === "all" || item.discipline === selectedDiscipline
+    const matchesLicense = selectedLicense === "all" || item.license === selectedLicense
+
+    return matchesSearch && matchesDiscipline && matchesLicense
+  })
+
+  return (
+    <section className="py-16 px-4 bg-slate-50">
+      <div className="max-w-7xl mx-auto">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl font-bold text-slate-900 mb-4">Template Library</h2>
+          <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+            Discover and adapt professional scientific illustration templates for your research
+          </p>
+        </div>
+
+        {/* Search and Filters */}
+        <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6 mb-8">
+          <div className="flex flex-col lg:flex-row gap-4">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
+              <Input
+                placeholder="Search illustrations..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+
+            <div className="flex gap-4">
+              <select
+                value={selectedDiscipline}
+                onChange={(e) => setSelectedDiscipline(e.target.value)}
+                className="px-3 py-2 border border-slate-300 rounded-md bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="all">All Disciplines</option>
+                {disciplines.map((discipline) => (
+                  <option key={discipline} value={discipline}>
+                    {discipline}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedLicense}
+                onChange={(e) => setSelectedLicense(e.target.value)}
+                className="px-3 py-2 border border-slate-300 rounded-md bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="all">All Licenses</option>
+                {licenses.map((license) => (
+                  <option key={license} value={license}>
+                    {license}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Results Count */}
+        <div className="mb-6">
+          <p className="text-slate-600">
+            Showing {filteredIllustrations.length} of {illustrations.length} illustrations
+          </p>
+        </div>
+
+        {/* Illustration Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {filteredIllustrations.map((illustration) => (
+            <Link key={illustration.id} href={`/illustration/${illustration.id}`}>
+              <Card className="group hover:shadow-lg transition-all duration-200 cursor-pointer border-slate-200 hover:border-emerald-300 flex flex-col">
+                <CardContent className="p-0 flex-1 flex flex-col">
+                  {/* Interactive Illustration - Fixed height with proper aspect ratio */}
+                  <div className="h-48 bg-gradient-to-br from-emerald-50 to-slate-50 rounded-t-lg flex items-center justify-center relative overflow-hidden">
+                    <div className="w-full h-full">
+                      <InteractiveIllustration illustrationId={illustration.id} showTitle={false} compact={true} />
+                    </div>
+                    {illustration.hasAiIcons && (
+                      <div className="absolute top-2 right-2 bg-purple-100 text-purple-700 p-1 rounded-full">
+                        <Sparkles className="w-4 h-4" />
+                      </div>
+                    )}
+                    <div className="absolute top-2 left-2">
+                      <ReviewBadge reviewStatus={illustration.reviewStatus} size="sm" />
+                    </div>
+                  </div>
+
+                  {/* Content - Fixed padding and spacing */}
+                  <div className="p-4 flex-1 flex flex-col">
+                    <h3 className="font-semibold text-slate-900 mb-2 group-hover:text-emerald-600 transition-colors line-clamp-2">
+                      {illustration.title}
+                    </h3>
+
+                    <p className="text-sm text-slate-600 mb-3 line-clamp-2 flex-1">{illustration.description}</p>
+
+                    {/* Authors */}
+                    <div className="mb-3">
+                      <p className="text-xs text-slate-500 mb-1">Authors:</p>
+                      <p className="text-sm text-slate-700 line-clamp-1">{illustration.authors.join(", ")}</p>
+                    </div>
+
+                    {/* Badges */}
+                    <div className="flex flex-wrap gap-2 mb-3">
+                      <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700">
+                        {illustration.discipline}
+                      </Badge>
+                      <Badge variant="outline" className="text-xs border-slate-300">
+                        {illustration.license}
+                      </Badge>
+                    </div>
+
+                    {/* Stats */}
+                    <div className="flex justify-between items-center text-xs text-slate-500 mt-auto">
+                      <span>{illustration.iconCount} icons</span>
+                      <span>{illustration.downloads} downloads</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          ))}
+        </div>
+
+        {filteredIllustrations.length === 0 && (
+          <div className="text-center py-12">
+            <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Filter className="w-8 h-8 text-slate-400" />
+            </div>
+            <h3 className="text-lg font-semibold text-slate-900 mb-2">No illustrations found</h3>
+            <p className="text-slate-600">Try adjusting your search terms or filters</p>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
