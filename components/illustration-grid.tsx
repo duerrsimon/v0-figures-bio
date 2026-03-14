@@ -1,19 +1,92 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useSearchParams, useRouter } from "next/navigation"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
-import { Search, Filter, Sparkles } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Search, Filter, Sparkles, X } from "lucide-react"
 import Link from "next/link"
 import { illustrations, disciplines, licenses } from "@/lib/data"
-import { InteractiveIllustration } from "@/components/interactive-illustrations"
 import { ReviewBadge } from "@/components/review-badge"
+import { searchAnnotations, svgAnnotations, type RelationType } from "@/lib/svg-annotations"
+
+const RELATION_LABELS: Record<string, string> = {
+  activates: "Activates",
+  inhibits: "Inhibits",
+  phosphorylates: "Phosphorylates",
+  translocates: "Translocates",
+  transcribes: "Transcribes",
+  binds: "Binds",
+  cleaves: "Cleaves",
+  releases: "Releases",
+  "is-input-to": "Is input to",
+  "is-output-of": "Is output of",
+}
 
 export function IllustrationGrid() {
+  const searchParams = useSearchParams()
+  const router = useRouter()
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedDiscipline, setSelectedDiscipline] = useState("all")
   const [selectedLicense, setSelectedLicense] = useState("all")
+
+  // Annotation filter from URL params
+  const annotationFilter = searchParams.get("annotation") // cssClass
+  const relationFilter = searchParams.get("relation") as RelationType | null
+  const goFilter = searchParams.get("go") // GO ID
+  const uniprotFilter = searchParams.get("uniprot") // UniProt ID
+  const entityFilter = searchParams.get("entity") // entity name substring
+
+  const hasAnnotationFilter = !!(annotationFilter || relationFilter || goFilter || uniprotFilter || entityFilter)
+
+  // Find which illustrations match the annotation filter
+  const [annotationMatchIds, setAnnotationMatchIds] = useState<Set<string> | null>(null)
+  const [annotationMatchLabel, setAnnotationMatchLabel] = useState("")
+
+  useEffect(() => {
+    if (!hasAnnotationFilter) {
+      setAnnotationMatchIds(null)
+      setAnnotationMatchLabel("")
+      return
+    }
+
+    const results = searchAnnotations({
+      cssClass: annotationFilter || undefined,
+      relation: relationFilter || undefined,
+      goId: goFilter || undefined,
+      uniprotId: uniprotFilter || undefined,
+      entityName: entityFilter || undefined,
+    })
+
+    const ids = new Set(results.map((r) => r.illustrationId))
+    setAnnotationMatchIds(ids)
+
+    // Build label describing what we're filtering by
+    if (annotationFilter) {
+      // Find the annotation name
+      for (const annotations of Object.values(svgAnnotations)) {
+        const found = annotations.find((a) => a.cssClass === annotationFilter)
+        if (found) {
+          setAnnotationMatchLabel(found.name)
+          break
+        }
+      }
+    } else if (relationFilter) {
+      setAnnotationMatchLabel(`${RELATION_LABELS[relationFilter] || relationFilter} relations`)
+    } else if (goFilter) {
+      setAnnotationMatchLabel(goFilter)
+    } else if (uniprotFilter) {
+      setAnnotationMatchLabel(`UniProt: ${uniprotFilter}`)
+    } else if (entityFilter) {
+      setAnnotationMatchLabel(`"${entityFilter}"`)
+    }
+  }, [annotationFilter, relationFilter, goFilter, uniprotFilter, entityFilter, hasAnnotationFilter])
+
+  const clearAnnotationFilter = () => {
+    router.push("/")
+  }
 
   const filteredIllustrations = illustrations.filter((item) => {
     const matchesSearch =
@@ -21,8 +94,9 @@ export function IllustrationGrid() {
       item.description.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesDiscipline = selectedDiscipline === "all" || item.discipline === selectedDiscipline
     const matchesLicense = selectedLicense === "all" || item.license === selectedLicense
+    const matchesAnnotation = !annotationMatchIds || annotationMatchIds.has(item.id)
 
-    return matchesSearch && matchesDiscipline && matchesLicense
+    return matchesSearch && matchesDiscipline && matchesLicense && matchesAnnotation
   })
 
   return (
@@ -34,6 +108,25 @@ export function IllustrationGrid() {
             Discover and adapt professional scientific illustration templates for your research
           </p>
         </div>
+
+        {/* Active annotation filter banner */}
+        {hasAnnotationFilter && (
+          <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 mb-6 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Search className="w-4 h-4 text-emerald-600" />
+              <span className="text-sm text-slate-700">
+                Showing figures containing: <strong className="text-emerald-700">{annotationMatchLabel}</strong>
+              </span>
+              <Badge variant="secondary" className="bg-emerald-100 text-emerald-700">
+                {filteredIllustrations.length} {filteredIllustrations.length === 1 ? "match" : "matches"}
+              </Badge>
+            </div>
+            <Button size="sm" variant="ghost" onClick={clearAnnotationFilter} className="text-slate-500">
+              <X className="w-4 h-4 mr-1" />
+              Clear filter
+            </Button>
+          </div>
+        )}
 
         {/* Search and Filters */}
         <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6 mb-8">
@@ -91,11 +184,17 @@ export function IllustrationGrid() {
             <Link key={illustration.id} href={`/illustration/${illustration.id}`}>
               <Card className="group hover:shadow-lg transition-all duration-200 cursor-pointer border-slate-200 hover:border-emerald-300 flex flex-col">
                 <CardContent className="p-0 flex-1 flex flex-col">
-                  {/* Interactive Illustration - Fixed height with proper aspect ratio */}
-                  <div className="h-48 bg-gradient-to-br from-emerald-50 to-slate-50 rounded-t-lg flex items-center justify-center relative overflow-hidden">
-                    <div className="w-full h-full">
-                      <InteractiveIllustration illustrationId={illustration.id} showTitle={false} compact={true} />
-                    </div>
+                  {/* Illustration thumbnail */}
+                  <div className="h-48 bg-gradient-to-br from-emerald-50 to-slate-50 rounded-t-lg flex items-center justify-center relative overflow-hidden p-2">
+                    {illustration.svgPath ? (
+                      <img
+                        src={illustration.svgPath}
+                        alt={illustration.title}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-slate-100 rounded" />
+                    )}
                     {illustration.hasAiIcons && (
                       <div className="absolute top-2 right-2 bg-purple-100 text-purple-700 p-1 rounded-full">
                         <Sparkles className="w-4 h-4" />
@@ -132,7 +231,7 @@ export function IllustrationGrid() {
 
                     {/* Stats */}
                     <div className="flex justify-between items-center text-xs text-slate-500 mt-auto">
-                      <span>{illustration.iconCount} icons</span>
+                      <span>{illustration.iconCount} annotations</span>
                       <span>{illustration.downloads} downloads</span>
                     </div>
                   </div>
@@ -148,7 +247,16 @@ export function IllustrationGrid() {
               <Filter className="w-8 h-8 text-slate-400" />
             </div>
             <h3 className="text-lg font-semibold text-slate-900 mb-2">No illustrations found</h3>
-            <p className="text-slate-600">Try adjusting your search terms or filters</p>
+            <p className="text-slate-600">
+              {hasAnnotationFilter
+                ? "No figures contain this annotation. Try clearing the filter."
+                : "Try adjusting your search terms or filters"}
+            </p>
+            {hasAnnotationFilter && (
+              <Button variant="outline" className="mt-4" onClick={clearAnnotationFilter}>
+                Clear annotation filter
+              </Button>
+            )}
           </div>
         )}
       </div>

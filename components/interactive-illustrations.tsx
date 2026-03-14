@@ -1,16 +1,13 @@
 "use client"
 
-import type React from "react"
-import { useState } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { X, Sparkles, ExternalLink } from "lucide-react"
-import type { BioIcon } from "@/lib/data"
-
-interface IconInfo extends BioIcon {
-  id: string
-}
+import { X, ExternalLink, ArrowRight, Search } from "lucide-react"
+import { svgAnnotations, searchAnnotations, type SvgAnnotation } from "@/lib/svg-annotations"
+import { illustrations } from "@/lib/data"
+import Link from "next/link"
 
 interface InteractiveIllustrationProps {
   illustrationId: string
@@ -19,191 +16,27 @@ interface InteractiveIllustrationProps {
   compact?: boolean
 }
 
-// Different icon datasets for each illustration type
-const iconDatasets: Record<string, Record<string, IconInfo>> = {
-  "1": {
-    "R-ICO-1": {
-      id: "R-ICO-1",
-      name: "Cell Membrane",
-      source: "BioIcons",
-      license: "CC BY",
-      isAiGenerated: false,
-      goId: "GO:0005886",
-      entityType: "structure",
-    },
-    "R-ICO-2": {
-      id: "R-ICO-2",
-      name: "Chromosome",
-      source: "NIH BioArt",
-      license: "CC0",
-      isAiGenerated: false,
-      goId: "GO:0005694",
-      entityType: "structure",
-    },
-    "R-ICO-3": {
-      id: "R-ICO-3",
-      name: "Spindle Apparatus",
-      source: "AI Generated",
-      license: "CC BY",
-      isAiGenerated: true,
-      goId: "GO:0005819",
-      entityType: "structure",
-    },
-    "R-ICO-4": {
-      id: "R-ICO-4",
-      name: "Centrosome",
-      source: "BioIcons",
-      license: "CC0",
-      isAiGenerated: false,
-      goId: "GO:0005813",
-      entityType: "organelle",
-    },
-  },
-  "2": {
-    "R-ICO-1": {
-      id: "R-ICO-1",
-      name: "DNA Double Helix",
-      source: "BioIcons",
-      license: "CC0",
-      isAiGenerated: false,
-      goId: "GO:0003677",
-      entityType: "molecule",
-    },
-    "R-ICO-2": {
-      id: "R-ICO-2",
-      name: "DNA Polymerase",
-      source: "AI Generated",
-      license: "CC BY",
-      isAiGenerated: true,
-      uniprotId: "P00582",
-      entityType: "protein",
-    },
-    "R-ICO-3": {
-      id: "R-ICO-3",
-      name: "Helicase",
-      source: "BioIcons",
-      license: "CC0",
-      isAiGenerated: false,
-      uniprotId: "P03004",
-      entityType: "protein",
-    },
-    "R-ICO-4": {
-      id: "R-ICO-4",
-      name: "Replication Fork",
-      source: "NIH BioArt",
-      license: "CC BY",
-      isAiGenerated: false,
-      goId: "GO:0006270",
-      entityType: "process",
-    },
-  },
-  "3": {
-    "R-ICO-1": {
-      id: "R-ICO-1",
-      name: "Chloroplast",
-      source: "BioIcons",
-      license: "CC BY",
-      isAiGenerated: false,
-      goId: "GO:0009507",
-      entityType: "organelle",
-    },
-    "R-ICO-2": {
-      id: "R-ICO-2",
-      name: "Thylakoid",
-      source: "NIH BioArt",
-      license: "CC0",
-      isAiGenerated: false,
-      goId: "GO:0009579",
-      entityType: "structure",
-    },
-    "R-ICO-3": {
-      id: "R-ICO-3",
-      name: "ATP Synthase",
-      source: "BioIcons",
-      license: "CC BY",
-      isAiGenerated: false,
-      uniprotId: "P00846",
-      entityType: "protein",
-    },
-    "R-ICO-4": {
-      id: "R-ICO-4",
-      name: "Light Reaction",
-      source: "AI Generated",
-      license: "CC0",
-      isAiGenerated: true,
-      goId: "GO:0019684",
-      entityType: "process",
-    },
-  },
-  "4": {
-    "R-ICO-1": {
-      id: "R-ICO-1",
-      name: "T Cell",
-      source: "BioIcons",
-      license: "CC0",
-      isAiGenerated: false,
-      goId: "GO:0005623",
-      entityType: "structure",
-    },
-    "R-ICO-2": {
-      id: "R-ICO-2",
-      name: "Antibody",
-      source: "NIH BioArt",
-      license: "CC BY",
-      isAiGenerated: false,
-      uniprotId: "P01857",
-      entityType: "protein",
-    },
-    "R-ICO-3": {
-      id: "R-ICO-3",
-      name: "Antigen",
-      source: "AI Generated",
-      license: "CC0",
-      isAiGenerated: true,
-      goId: "GO:0003823",
-      entityType: "molecule",
-    },
-    "R-ICO-4": {
-      id: "R-ICO-4",
-      name: "Cytokine",
-      source: "BioIcons",
-      license: "CC BY",
-      isAiGenerated: false,
-      goId: "GO:0005125",
-      entityType: "protein",
-    },
-  },
+const RELATION_LABELS: Record<string, string> = {
+  activates: "Activates",
+  inhibits: "Inhibits",
+  phosphorylates: "Phosphorylates",
+  translocates: "Translocates",
+  transcribes: "Transcribes",
+  binds: "Binds",
+  cleaves: "Cleaves",
+  releases: "Releases",
+  "is-input-to": "Is input to",
+  "is-output-of": "Is output of",
 }
 
-// Default dataset for illustrations without specific data
-const defaultIconData: Record<string, IconInfo> = {
-  "R-ICO-1": {
-    id: "R-ICO-1",
-    name: "Biological Structure",
-    source: "BioIcons",
-    license: "CC BY",
-    isAiGenerated: false,
-    goId: "GO:0005575",
-    entityType: "structure",
-  },
-  "R-ICO-2": {
-    id: "R-ICO-2",
-    name: "Protein",
-    source: "NIH BioArt",
-    license: "CC0",
-    isAiGenerated: false,
-    uniprotId: "P12345",
-    entityType: "protein",
-  },
-  "R-ICO-3": {
-    id: "R-ICO-3",
-    name: "Molecule",
-    source: "AI Generated",
-    license: "CC BY",
-    isAiGenerated: true,
-    goId: "GO:0036094",
-    entityType: "molecule",
-  },
+const RELATION_COLORS: Record<string, string> = {
+  activates: "bg-green-100 text-green-700",
+  inhibits: "bg-red-100 text-red-700",
+  phosphorylates: "bg-amber-100 text-amber-700",
+  transcribes: "bg-violet-100 text-violet-700",
+  releases: "bg-blue-100 text-blue-700",
+  binds: "bg-cyan-100 text-cyan-700",
+  cleaves: "bg-orange-100 text-orange-700",
 }
 
 export function InteractiveIllustration({
@@ -212,420 +45,313 @@ export function InteractiveIllustration({
   showTitle = true,
   compact = false,
 }: InteractiveIllustrationProps) {
-  const [selectedIcon, setSelectedIcon] = useState<IconInfo | null>(null)
-  const [hoveredIcon, setHoveredIcon] = useState<string | null>(null)
+  const [selectedAnnotation, setSelectedAnnotation] = useState<SvgAnnotation | null>(null)
+  const [hoveredAnnotation, setHoveredAnnotation] = useState<SvgAnnotation | null>(null)
+  const [svgContent, setSvgContent] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const containerRef = useRef<HTMLDivElement>(null)
 
-  const iconData = iconDatasets[illustrationId] || defaultIconData
+  const illustration = illustrations.find((i) => i.id === illustrationId)
+  const annotations = svgAnnotations[illustrationId] || []
 
-  const handleIconClick = (iconId: string) => {
-    // Only allow clicking in non-compact mode
-    if (compact) return
-
-    const iconInfo = iconData[iconId]
-    if (iconInfo) {
-      setSelectedIcon(iconInfo)
+  // Fetch SVG content
+  useEffect(() => {
+    if (!illustration?.svgPath) {
+      setLoading(false)
+      return
     }
-  }
 
-  const handleSvgClick = (event: React.MouseEvent<SVGSVGElement>) => {
-    // Only allow clicking in non-compact mode
-    if (compact) return
+    fetch(illustration.svgPath)
+      .then((res) => res.text())
+      .then((text) => {
+        setSvgContent(text)
+        setLoading(false)
+      })
+      .catch(() => {
+        setLoading(false)
+      })
+  }, [illustration?.svgPath])
 
-    const target = event.target as SVGElement
-    const iconId = target.id || target.closest('[id^="R-ICO"]')?.id
-    if (iconId && iconId.startsWith("R-ICO")) {
-      handleIconClick(iconId)
+  // Find annotation by CSS class
+  const findAnnotation = useCallback(
+    (element: Element): SvgAnnotation | null => {
+      const classList = element.getAttribute("class") || ""
+      for (const annotation of annotations) {
+        if (classList.includes(annotation.cssClass)) {
+          return annotation
+        }
+      }
+      // Check parent elements
+      const parent = element.parentElement
+      if (parent && parent !== containerRef.current) {
+        return findAnnotation(parent)
+      }
+      return null
+    },
+    [annotations],
+  )
+
+  // Set up SVG and fix its display properties
+  const setupSvg = useCallback(
+    (container: HTMLDivElement) => {
+      const svgEl = container.querySelector("svg")
+      if (!svgEl) return
+
+      // Ensure viewBox exists for proper scaling
+      if (!svgEl.getAttribute("viewBox")) {
+        const w = svgEl.getAttribute("width") || "800"
+        const h = svgEl.getAttribute("height") || "600"
+        svgEl.setAttribute("viewBox", `0 0 ${parseFloat(w)} ${parseFloat(h)}`)
+      }
+
+      // Let SVG scale to fill container while preserving aspect ratio
+      svgEl.removeAttribute("width")
+      svgEl.removeAttribute("height")
+      svgEl.setAttribute("preserveAspectRatio", "xMidYMid meet")
+    },
+    [],
+  )
+
+  // Attach event listeners after SVG injection (non-compact mode)
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container || !svgContent || compact) return
+
+    container.innerHTML = svgContent
+    setupSvg(container)
+
+    // Query all annotated elements (go-, uniprot-, rel-)
+    const annotatedElements = container.querySelectorAll(
+      '[class*="go-"], [class*="uniprot-"], [class*="rel-"]',
+    )
+
+    // For arrow paths (rel-*), create invisible wide hit-area clones
+    // because stroke-only paths with fill:none are nearly impossible to click
+    const hitAreas: SVGPathElement[] = []
+    const arrowPaths = container.querySelectorAll('path[class*="rel-"]')
+    arrowPaths.forEach((arrowPath) => {
+      const d = arrowPath.getAttribute("d")
+      if (!d) return
+      const hitArea = document.createElementNS("http://www.w3.org/2000/svg", "path")
+      hitArea.setAttribute("d", d)
+      hitArea.setAttribute("class", "rel-hitarea")
+      // Copy the rel- class so findAnnotation works on the hit area
+      const relClass = arrowPath.getAttribute("class") || ""
+      hitArea.setAttribute("data-rel-class", relClass)
+      // Insert hit area right after the original path
+      arrowPath.parentNode?.insertBefore(hitArea, arrowPath.nextSibling)
+      hitAreas.push(hitArea)
+    })
+
+    const handleMouseEnter = (e: Event) => {
+      const target = e.currentTarget as Element
+      // For hit areas, highlight the original arrow path
+      const relClass = target.getAttribute("data-rel-class")
+      const originalArrow = relClass
+        ? container.querySelector(`path.${relClass.split(" ")[0]}:not(.rel-hitarea)`)
+        : target
+      const annotation = relClass
+        ? findAnnotationByRelClass(relClass)
+        : findAnnotation(target)
+      if (annotation && originalArrow) {
+        setHoveredAnnotation(annotation)
+        originalArrow.classList.add("go-highlighted")
+      }
     }
-  }
 
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    // Only allow hover effects in non-compact mode
-    if (compact) return
-
-    const target = e.target as SVGElement
-    const iconId = target.id || target.closest('[id^="R-ICO"]')?.id
-    setHoveredIcon(iconId || null)
-  }
-
-  const handleMouseLeave = () => {
-    // Only clear hover in non-compact mode
-    if (compact) return
-
-    setHoveredIcon(null)
-  }
-
-  const renderIllustration = () => {
-    switch (illustrationId) {
-      case "1":
-        return (
-          <svg
-            width="100%"
-            height="100%"
-            viewBox="0 0 400 300"
-            className={`w-full h-full ${compact ? "" : "cursor-pointer"}`}
-            preserveAspectRatio="xMidYMid meet"
-            onClick={handleSvgClick}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-          >
-            {/* Cell outline */}
-            <ellipse
-              id="R-ICO-1"
-              cx="200"
-              cy="150"
-              rx="180"
-              ry="120"
-              fill="none"
-              stroke="#10b981"
-              strokeWidth="3"
-              className={`${compact ? "" : "transition-all duration-200"} ${
-                !compact && hoveredIcon === "R-ICO-1" ? "stroke-emerald-700 stroke-4" : ""
-              }`}
-            />
-            {/* Chromosomes */}
-            <g id="R-ICO-2">
-              <rect
-                x="150"
-                y="100"
-                width="20"
-                height="60"
-                rx="10"
-                fill="#34d399"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-2" ? "fill-emerald-600" : ""}`}
-              />
-              <rect
-                x="180"
-                y="110"
-                width="20"
-                height="50"
-                rx="10"
-                fill="#34d399"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-2" ? "fill-emerald-600" : ""}`}
-              />
-              <rect
-                x="210"
-                y="105"
-                width="20"
-                height="55"
-                rx="10"
-                fill="#34d399"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-2" ? "fill-emerald-600" : ""}`}
-              />
-            </g>
-            {/* Spindle apparatus */}
-            <g id="R-ICO-3">
-              <line
-                x1="100"
-                y1="80"
-                x2="300"
-                y2="220"
-                stroke="#a855f7"
-                strokeWidth="2"
-                strokeDasharray="3,3"
-                className={`${compact ? "" : "transition-all duration-200"} ${!compact && hoveredIcon === "R-ICO-3" ? "stroke-purple-700 stroke-3" : ""}`}
-              />
-              <line
-                x1="100"
-                y1="220"
-                x2="300"
-                y2="80"
-                stroke="#a855f7"
-                strokeWidth="2"
-                strokeDasharray="3,3"
-                className={`${compact ? "" : "transition-all duration-200"} ${!compact && hoveredIcon === "R-ICO-3" ? "stroke-purple-700 stroke-3" : ""}`}
-              />
-            </g>
-            {/* Centrosomes */}
-            <circle
-              id="R-ICO-4"
-              cx="100"
-              cy="80"
-              r="15"
-              fill="#f59e0b"
-              className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-4" ? "fill-amber-600" : ""}`}
-            />
-            <circle
-              cx="300"
-              cy="220"
-              r="15"
-              fill="#f59e0b"
-              className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-4" ? "fill-amber-600" : ""}`}
-            />
-          </svg>
-        )
-
-      case "2":
-        return (
-          <svg
-            width="100%"
-            height="100%"
-            viewBox="0 0 400 300"
-            className={`w-full h-full ${compact ? "" : "cursor-pointer"}`}
-            preserveAspectRatio="xMidYMid meet"
-            onClick={handleSvgClick}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-          >
-            {/* DNA double helix */}
-            <g id="R-ICO-1">
-              <path
-                d="M50 150 Q100 100 150 150 Q200 200 250 150 Q300 100 350 150"
-                stroke="#ef4444"
-                strokeWidth="4"
-                fill="none"
-                className={`${compact ? "" : "transition-all duration-200"} ${!compact && hoveredIcon === "R-ICO-1" ? "stroke-red-600 stroke-6" : ""}`}
-              />
-              <path
-                d="M50 150 Q100 200 150 150 Q200 100 250 150 Q300 200 350 150"
-                stroke="#3b82f6"
-                strokeWidth="4"
-                fill="none"
-                className={`${compact ? "" : "transition-all duration-200"} ${!compact && hoveredIcon === "R-ICO-1" ? "stroke-blue-600 stroke-6" : ""}`}
-              />
-            </g>
-            {/* DNA Polymerase */}
-            <rect
-              id="R-ICO-2"
-              x="180"
-              y="120"
-              width="40"
-              height="30"
-              rx="5"
-              fill="#a855f7"
-              className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-2" ? "fill-purple-600" : ""}`}
-            />
-            {/* Helicase */}
-            <circle
-              id="R-ICO-3"
-              cx="120"
-              cy="150"
-              r="20"
-              fill="#10b981"
-              className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-3" ? "fill-emerald-600" : ""}`}
-            />
-            {/* Replication fork */}
-            <g id="R-ICO-4">
-              <path
-                d="M120 150 L80 120 M120 150 L80 180"
-                stroke="#f59e0b"
-                strokeWidth="3"
-                className={`${compact ? "" : "transition-all duration-200"} ${!compact && hoveredIcon === "R-ICO-4" ? "stroke-amber-600 stroke-4" : ""}`}
-              />
-            </g>
-          </svg>
-        )
-
-      case "3":
-        return (
-          <svg
-            width="100%"
-            height="100%"
-            viewBox="0 0 400 300"
-            className={`w-full h-full ${compact ? "" : "cursor-pointer"}`}
-            preserveAspectRatio="xMidYMid meet"
-            onClick={handleSvgClick}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-          >
-            {/* Chloroplast */}
-            <ellipse
-              id="R-ICO-1"
-              cx="200"
-              cy="150"
-              rx="150"
-              ry="100"
-              fill="#22c55e"
-              fillOpacity="0.3"
-              stroke="#16a34a"
-              strokeWidth="3"
-              className={`${compact ? "" : "transition-all duration-200"} ${!compact && hoveredIcon === "R-ICO-1" ? "stroke-green-700 stroke-4" : ""}`}
-            />
-            {/* Thylakoids */}
-            <g id="R-ICO-2">
-              <ellipse
-                cx="150"
-                cy="120"
-                rx="40"
-                ry="15"
-                fill="#15803d"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-2" ? "fill-green-700" : ""}`}
-              />
-              <ellipse
-                cx="200"
-                cy="140"
-                rx="45"
-                ry="18"
-                fill="#15803d"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-2" ? "fill-green-700" : ""}`}
-              />
-              <ellipse
-                cx="250"
-                cy="160"
-                rx="40"
-                ry="15"
-                fill="#15803d"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-2" ? "fill-green-700" : ""}`}
-              />
-            </g>
-            {/* ATP Synthase */}
-            <g id="R-ICO-3">
-              <circle
-                cx="180"
-                cy="120"
-                r="8"
-                fill="#f59e0b"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-3" ? "fill-amber-600" : ""}`}
-              />
-              <circle
-                cx="220"
-                cy="140"
-                r="8"
-                fill="#f59e0b"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-3" ? "fill-amber-600" : ""}`}
-              />
-              <circle
-                cx="260"
-                cy="160"
-                r="8"
-                fill="#f59e0b"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-3" ? "fill-amber-600" : ""}`}
-              />
-            </g>
-            {/* Light arrows */}
-            <g id="R-ICO-4">
-              <path
-                d="M100 50 L100 90 M95 85 L100 90 L105 85"
-                stroke="#fbbf24"
-                strokeWidth="3"
-                className={`${compact ? "" : "transition-all duration-200"} ${!compact && hoveredIcon === "R-ICO-4" ? "stroke-yellow-600 stroke-4" : ""}`}
-              />
-              <path
-                d="M150 40 L150 80 M145 75 L150 80 L155 75"
-                stroke="#fbbf24"
-                strokeWidth="3"
-                className={`${compact ? "" : "transition-all duration-200"} ${!compact && hoveredIcon === "R-ICO-4" ? "stroke-yellow-600 stroke-4" : ""}`}
-              />
-              <path
-                d="M200 45 L200 85 M195 80 L200 85 L205 80"
-                stroke="#fbbf24"
-                strokeWidth="3"
-                className={`${compact ? "" : "transition-all duration-200"} ${!compact && hoveredIcon === "R-ICO-4" ? "stroke-yellow-600 stroke-4" : ""}`}
-              />
-            </g>
-          </svg>
-        )
-
-      case "4":
-        return (
-          <svg
-            width="100%"
-            height="100%"
-            viewBox="0 0 400 300"
-            className={`w-full h-full ${compact ? "" : "cursor-pointer"}`}
-            preserveAspectRatio="xMidYMid meet"
-            onClick={handleSvgClick}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-          >
-            {/* T Cell */}
-            <circle
-              id="R-ICO-1"
-              cx="100"
-              cy="150"
-              r="30"
-              fill="#3b82f6"
-              className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-1" ? "fill-blue-600" : ""}`}
-            />
-            {/* Antibody */}
-            <g id="R-ICO-2">
-              <path
-                d="M200 120 Q220 100 240 120 Q220 140 200 120"
-                fill="#10b981"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-2" ? "fill-emerald-600" : ""}`}
-              />
-              <path
-                d="M200 180 Q220 160 240 180 Q220 200 200 180"
-                fill="#10b981"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-2" ? "fill-emerald-600" : ""}`}
-              />
-            </g>
-            {/* Antigen */}
-            <polygon
-              id="R-ICO-3"
-              points="300,130 320,150 300,170 280,150"
-              fill="#a855f7"
-              className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-3" ? "fill-purple-600" : ""}`}
-            />
-            {/* Cytokines */}
-            <g id="R-ICO-4">
-              <circle
-                cx="160"
-                cy="100"
-                r="5"
-                fill="#f59e0b"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-4" ? "fill-amber-600" : ""}`}
-              />
-              <circle
-                cx="180"
-                cy="80"
-                r="5"
-                fill="#f59e0b"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-4" ? "fill-amber-600" : ""}`}
-              />
-              <circle
-                cx="200"
-                cy="90"
-                r="5"
-                fill="#f59e0b"
-                className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-4" ? "fill-amber-600" : ""}`}
-              />
-            </g>
-            {/* Connection lines */}
-            <line x1="130" y1="150" x2="200" y2="150" stroke="#64748b" strokeWidth="2" strokeDasharray="5,5" />
-            <line x1="240" y1="150" x2="280" y2="150" stroke="#64748b" strokeWidth="2" strokeDasharray="5,5" />
-          </svg>
-        )
-
-      default:
-        return (
-          <svg
-            width="100%"
-            height="100%"
-            viewBox="0 0 400 300"
-            className={`w-full h-full ${compact ? "" : "cursor-pointer"}`}
-            preserveAspectRatio="xMidYMid meet"
-            onClick={handleSvgClick}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-          >
-            {/* Generic biological illustration */}
-            <circle
-              id="R-ICO-1"
-              cx="150"
-              cy="150"
-              r="40"
-              fill="#10b981"
-              className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-1" ? "fill-emerald-600" : ""}`}
-            />
-            <rect
-              id="R-ICO-2"
-              x="220"
-              y="120"
-              width="60"
-              height="40"
-              rx="10"
-              fill="#3b82f6"
-              className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-2" ? "fill-blue-600" : ""}`}
-            />
-            <polygon
-              id="R-ICO-3"
-              points="320,120 340,150 320,180 300,150"
-              fill="#a855f7"
-              className={`${compact ? "" : "transition-all duration-200 cursor-pointer"} ${!compact && hoveredIcon === "R-ICO-3" ? "fill-purple-600" : ""}`}
-            />
-          </svg>
-        )
+    const handleMouseLeave = (e: Event) => {
+      const target = e.currentTarget as Element
+      const relClass = target.getAttribute("data-rel-class")
+      const originalArrow = relClass
+        ? container.querySelector(`path.${relClass.split(" ")[0]}:not(.rel-hitarea)`)
+        : target
+      setHoveredAnnotation(null)
+      originalArrow?.classList.remove("go-highlighted")
     }
+
+    const handleClick = (e: Event) => {
+      e.stopPropagation()
+      const target = e.currentTarget as Element
+      const relClass = target.getAttribute("data-rel-class")
+      const annotation = relClass
+        ? findAnnotationByRelClass(relClass)
+        : findAnnotation(target)
+      if (annotation) {
+        setSelectedAnnotation(annotation)
+      }
+    }
+
+    // Helper to find annotation from a rel- class string
+    function findAnnotationByRelClass(relClassStr: string): SvgAnnotation | null {
+      for (const annotation of annotations) {
+        if (relClassStr.includes(annotation.cssClass)) {
+          return annotation
+        }
+      }
+      return null
+    }
+
+    // Attach listeners to regular annotated elements (go-, uniprot-)
+    annotatedElements.forEach((el) => {
+      // Skip arrow paths — they'll be handled via hit areas
+      if (el.classList.toString().includes("rel-") && el.tagName === "path") return
+      el.addEventListener("mouseenter", handleMouseEnter)
+      el.addEventListener("mouseleave", handleMouseLeave)
+      el.addEventListener("click", handleClick)
+    })
+
+    // Attach listeners to arrow hit areas
+    hitAreas.forEach((el) => {
+      el.addEventListener("mouseenter", handleMouseEnter)
+      el.addEventListener("mouseleave", handleMouseLeave)
+      el.addEventListener("click", handleClick)
+    })
+
+    return () => {
+      annotatedElements.forEach((el) => {
+        el.removeEventListener("mouseenter", handleMouseEnter)
+        el.removeEventListener("mouseleave", handleMouseLeave)
+        el.removeEventListener("click", handleClick)
+      })
+      hitAreas.forEach((el) => {
+        el.removeEventListener("mouseenter", handleMouseEnter)
+        el.removeEventListener("mouseleave", handleMouseLeave)
+        el.removeEventListener("click", handleClick)
+        el.remove()
+      })
+    }
+  }, [svgContent, compact, findAnnotation, setupSvg, annotations])
+
+  // Compact mode: inject SVG without event listeners
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container || !svgContent || !compact) return
+
+    container.innerHTML = svgContent
+    setupSvg(container)
+  }, [svgContent, compact, setupSvg])
+
+  if (loading) {
+    return (
+      <Card className={compact ? "border-slate-200" : ""}>
+        {showTitle && (
+          <CardHeader className={compact ? "pb-2" : ""}>
+            <CardTitle className={compact ? "text-base" : ""}>{title || "Loading..."}</CardTitle>
+          </CardHeader>
+        )}
+        <CardContent className={compact ? "p-0" : ""}>
+          <div className="relative bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className={`w-full ${compact ? "h-full" : "aspect-[4/3]"} animate-pulse bg-slate-100`} />
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  const renderDetailCard = () => {
+    if (!selectedAnnotation || compact) return null
+
+    return (
+      <Card className="border-emerald-200 bg-emerald-50">
+        <CardContent className="p-4">
+          <div className="flex items-start justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <h3 className="font-semibold text-slate-900">{selectedAnnotation.name}</h3>
+              {selectedAnnotation.geneName && (
+                <Badge variant="outline" className="text-xs font-mono">
+                  {selectedAnnotation.geneName}
+                </Badge>
+              )}
+            </div>
+            <button onClick={() => setSelectedAnnotation(null)} className="text-slate-500 hover:text-slate-700">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2 mb-3">
+            {selectedAnnotation.type === "go" && selectedAnnotation.goId && (
+              <Badge variant="secondary" className="bg-emerald-100 text-emerald-700">
+                {selectedAnnotation.goId}
+              </Badge>
+            )}
+            {selectedAnnotation.type === "uniprot" && selectedAnnotation.uniprotId && (
+              <Badge variant="secondary" className="bg-sky-100 text-sky-700">
+                UniProt: {selectedAnnotation.uniprotId}
+              </Badge>
+            )}
+            {selectedAnnotation.type === "relation" && selectedAnnotation.relation && (
+              <Badge
+                variant="secondary"
+                className={RELATION_COLORS[selectedAnnotation.relation] || "bg-slate-100 text-slate-700"}
+              >
+                {RELATION_LABELS[selectedAnnotation.relation] || selectedAnnotation.relation}
+              </Badge>
+            )}
+            <Badge variant="secondary" className="bg-blue-100 text-blue-700">
+              {selectedAnnotation.entityType}
+            </Badge>
+          </div>
+
+          {/* Relation source → target display */}
+          {selectedAnnotation.type === "relation" &&
+            selectedAnnotation.sourceEntity &&
+            selectedAnnotation.targetEntity && (
+              <div className="flex items-center gap-2 mb-3 text-sm text-slate-700 bg-white rounded-md px-3 py-2 border border-slate-200">
+                <span className="font-medium">{selectedAnnotation.sourceEntity}</span>
+                <ArrowRight className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                <span className="font-medium">{selectedAnnotation.targetEntity}</span>
+              </div>
+            )}
+
+          {selectedAnnotation.description && (
+            <p className="text-sm text-slate-600 mb-3">{selectedAnnotation.description}</p>
+          )}
+
+          {/* External links */}
+          <div className="flex flex-wrap gap-2 mb-3">
+            {selectedAnnotation.goId && (
+              <Button size="sm" variant="outline" asChild>
+                <a
+                  href={`https://www.ebi.ac.uk/QuickGO/term/${selectedAnnotation.goId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink className="w-3 h-3 mr-1" />
+                  {selectedAnnotation.goId}
+                </a>
+              </Button>
+            )}
+            {selectedAnnotation.uniprotId && (
+              <Button size="sm" variant="outline" asChild>
+                <a
+                  href={`https://www.uniprot.org/uniprot/${selectedAnnotation.uniprotId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink className="w-3 h-3 mr-1" />
+                  UniProt: {selectedAnnotation.uniprotId}
+                </a>
+              </Button>
+            )}
+            {selectedAnnotation.type === "relation" && selectedAnnotation.description && (
+              <Button size="sm" variant="outline" asChild>
+                <a
+                  href="https://reactome.org/PathwayBrowser/#/R-HSA-162582"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink className="w-3 h-3 mr-1" />
+                  Reactome: Signal Transduction
+                </a>
+              </Button>
+            )}
+          </div>
+
+          {/* Search for figures containing this annotation */}
+          <SearchButtons annotation={selectedAnnotation} />
+        </CardContent>
+      </Card>
+    )
   }
 
   return (
@@ -636,79 +362,130 @@ export function InteractiveIllustration({
             <CardTitle className={compact ? "text-base" : ""}>
               {title || "Interactive Scientific Illustration"}
             </CardTitle>
-            {!compact && <p className="text-sm text-slate-600">Click on any element to see which icon it represents</p>}
+            {!compact && (
+              <p className="text-sm text-slate-600">
+                Click on proteins, pathways or arrows to see annotations
+              </p>
+            )}
           </CardHeader>
         )}
         <CardContent className={compact ? "p-0" : ""}>
           <div className="relative bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className={`w-full ${compact ? "h-full" : ""}`}>{renderIllustration()}</div>
-            {hoveredIcon && !compact && (
-              <div className="absolute top-2 right-2 bg-slate-900 text-white px-2 py-1 rounded text-sm">
-                Click to view: {iconData[hoveredIcon]?.name}
+            <div
+              ref={containerRef}
+              className={`svg-container w-full ${compact ? "compact h-full" : ""} ${compact ? "" : "cursor-pointer"}`}
+            />
+            {hoveredAnnotation && !compact && (
+              <div className="absolute top-2 right-2 bg-slate-900 text-white px-2 py-1 rounded text-sm z-10 max-w-xs">
+                {hoveredAnnotation.name}
+                {hoveredAnnotation.type === "relation" && hoveredAnnotation.relation && (
+                  <span className="ml-1 opacity-75">({RELATION_LABELS[hoveredAnnotation.relation]})</span>
+                )}
               </div>
             )}
           </div>
         </CardContent>
       </Card>
 
-      {selectedIcon && !compact && (
-        <Card className="border-emerald-200 bg-emerald-50">
-          <CardContent className="p-4">
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <h3 className="font-semibold text-slate-900">{selectedIcon.name}</h3>
-                {selectedIcon.isAiGenerated && <Sparkles className="w-4 h-4 text-purple-600" />}
-              </div>
-              <button onClick={() => setSelectedIcon(null)} className="text-slate-500 hover:text-slate-700">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2 mb-3">
-              <Badge variant="secondary" className="bg-emerald-100 text-emerald-700">
-                {selectedIcon.source}
+      {renderDetailCard()}
+    </div>
+  )
+}
+
+// ── Search buttons sub-component ─────────────────────────────────
+
+function SearchButtons({ annotation }: { annotation: SvgAnnotation }) {
+  const buttons: { label: string; href: string; count: number }[] = []
+
+  // Search by exact annotation (protein, GO term, etc.)
+  if (annotation.type === "uniprot" && annotation.uniprotId) {
+    const matches = searchAnnotations({ uniprotId: annotation.uniprotId })
+    const uniqueIllustrations = new Set(matches.map((m) => m.illustrationId)).size
+    buttons.push({
+      label: `Figures with ${annotation.geneName || annotation.name}`,
+      href: `/?uniprot=${annotation.uniprotId}`,
+      count: uniqueIllustrations,
+    })
+  }
+
+  if (annotation.type === "go" && annotation.goId) {
+    const matches = searchAnnotations({ goId: annotation.goId })
+    const uniqueIllustrations = new Set(matches.map((m) => m.illustrationId)).size
+    buttons.push({
+      label: `Figures with ${annotation.goId}`,
+      href: `/?go=${annotation.goId}`,
+      count: uniqueIllustrations,
+    })
+  }
+
+  // Search by relation type (e.g. all "activates" relations)
+  if (annotation.type === "relation" && annotation.relation) {
+    const matches = searchAnnotations({ relation: annotation.relation })
+    const uniqueIllustrations = new Set(matches.map((m) => m.illustrationId)).size
+    buttons.push({
+      label: `All "${RELATION_LABELS[annotation.relation]}" interactions`,
+      href: `/?relation=${annotation.relation}`,
+      count: uniqueIllustrations,
+    })
+  }
+
+  // Search by entity name (finds the protein/entity across all figures)
+  if (annotation.type !== "relation") {
+    const matches = searchAnnotations({ entityName: annotation.name })
+    const uniqueIllustrations = new Set(matches.map((m) => m.illustrationId)).size
+    if (uniqueIllustrations > 0) {
+      buttons.push({
+        label: `Figures mentioning "${annotation.name}"`,
+        href: `/?entity=${encodeURIComponent(annotation.name)}`,
+        count: uniqueIllustrations,
+      })
+    }
+  }
+
+  // For relations: also search for figures containing the source or target entity
+  if (annotation.type === "relation") {
+    if (annotation.sourceEntity) {
+      const matches = searchAnnotations({ entityName: annotation.sourceEntity })
+      const uniqueIllustrations = new Set(matches.map((m) => m.illustrationId)).size
+      if (uniqueIllustrations > 0) {
+        buttons.push({
+          label: `Figures with ${annotation.sourceEntity}`,
+          href: `/?entity=${encodeURIComponent(annotation.sourceEntity)}`,
+          count: uniqueIllustrations,
+        })
+      }
+    }
+    if (annotation.targetEntity && annotation.targetEntity !== annotation.sourceEntity) {
+      const matches = searchAnnotations({ entityName: annotation.targetEntity })
+      const uniqueIllustrations = new Set(matches.map((m) => m.illustrationId)).size
+      if (uniqueIllustrations > 0) {
+        buttons.push({
+          label: `Figures with ${annotation.targetEntity}`,
+          href: `/?entity=${encodeURIComponent(annotation.targetEntity)}`,
+          count: uniqueIllustrations,
+        })
+      }
+    }
+  }
+
+  if (buttons.length === 0) return null
+
+  return (
+    <div className="border-t border-emerald-200 pt-3">
+      <p className="text-xs text-slate-500 mb-2 font-medium uppercase tracking-wide">Find related figures</p>
+      <div className="flex flex-wrap gap-2">
+        {buttons.map((btn) => (
+          <Button key={btn.href} size="sm" variant="outline" className="text-emerald-700 border-emerald-300 hover:bg-emerald-50" asChild>
+            <Link href={btn.href}>
+              <Search className="w-3 h-3 mr-1" />
+              {btn.label}
+              <Badge variant="secondary" className="ml-1.5 bg-emerald-100 text-emerald-700 text-xs px-1.5 py-0">
+                {btn.count}
               </Badge>
-              <Badge variant="outline">{selectedIcon.license}</Badge>
-              <Badge variant="secondary" className="bg-blue-100 text-blue-700">
-                {selectedIcon.entityType}
-              </Badge>
-              {selectedIcon.isAiGenerated && <Badge className="bg-purple-100 text-purple-700">AI Generated</Badge>}
-            </div>
-            <p className="text-sm text-slate-600 mb-3">
-              This icon represents a {selectedIcon.entityType} sourced from {selectedIcon.source} and is available under
-              the {selectedIcon.license} license.
-              {selectedIcon.isAiGenerated && " This icon was generated using artificial intelligence."}
-            </p>
-            {(selectedIcon.goId || selectedIcon.uniprotId) && (
-              <div className="flex gap-2">
-                {selectedIcon.goId && (
-                  <Button size="sm" variant="outline" asChild>
-                    <a
-                      href={`https://www.ebi.ac.uk/QuickGO/term/${selectedIcon.goId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ExternalLink className="w-3 h-3 mr-1" />
-                      Gene Ontology: {selectedIcon.goId}
-                    </a>
-                  </Button>
-                )}
-                {selectedIcon.uniprotId && (
-                  <Button size="sm" variant="outline" asChild>
-                    <a
-                      href={`https://www.uniprot.org/uniprot/${selectedIcon.uniprotId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ExternalLink className="w-3 h-3 mr-1" />
-                      UniProt: {selectedIcon.uniprotId}
-                    </a>
-                  </Button>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
+            </Link>
+          </Button>
+        ))}
+      </div>
     </div>
   )
 }

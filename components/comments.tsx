@@ -20,7 +20,7 @@ export function Comments({ illustrationId, title }: CommentsProps) {
 
     const script = document.createElement("script")
     script.src = "https://utteranc.es/client.js"
-    script.setAttribute("repo", "figures-bio/comments") // Replace with your actual repo
+    script.setAttribute("repo", "duerrsimon/v0-figures-bio")
     script.setAttribute("issue-term", `illustration-${illustrationId}`)
     script.setAttribute("label", "💬 illustration-comment")
     script.setAttribute("theme", "github-light")
@@ -44,8 +44,9 @@ export function Comments({ illustrationId, title }: CommentsProps) {
           Discussion & Comments
         </CardTitle>
         <p className="text-sm text-slate-600">
-          Share your thoughts, ask questions, or provide feedback about this illustration. Comments are powered by
-          GitHub Discussions.
+          Share your thoughts, ask questions, or provide feedback about this illustration. Comments are powered by{" "}
+          <a href="https://utteranc.es" className="text-emerald-600 hover:underline" target="_blank" rel="noopener noreferrer">utteranc.es</a>{" "}
+          and stored as GitHub issues.
         </p>
       </CardHeader>
       <CardContent>

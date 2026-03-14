@@ -68,3 +68,55 @@
 .font-inter {
   font-family: "Inter", sans-serif;
 }
+
+.svg-container svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.svg-container.compact svg {
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+
+.svg-container [class*="go-"],
+.svg-container [class*="uniprot-"],
+.svg-container [class*="rel-"] {
+  cursor: pointer;
+  transition: filter 0.2s, opacity 0.2s;
+}
+
+.svg-container [class*="go-"]:hover,
+.svg-container [class*="uniprot-"]:hover,
+.svg-container [class*="rel-"]:hover,
+.svg-container .go-highlighted {
+  filter: brightness(0.8) saturate(1.3);
+}
+
+.svg-container [class*="rel-"] {
+  pointer-events: visibleStroke;
+}
+
+.svg-container [class*="rel-"].go-highlighted {
+  filter: none;
+}
+
+/* Invisible wide hit-area paths cloned by JS */
+.svg-container .rel-hitarea {
+  pointer-events: stroke;
+  cursor: pointer;
+  fill: none !important;
+  stroke: transparent !important;
+  stroke-width: 18px !important;
+  opacity: 0;
+}
+
+/* Highlighted arrow state — applied via JS */
+.svg-container path[class*="rel-"].go-highlighted {
+  stroke: #059669 !important;
+  stroke-width: 4px !important;
+  filter: none;
+}
