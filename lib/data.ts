@@ -88,6 +88,45 @@ export function getReviewStatus(currentVersionReviews: Review[]): ReviewStatus {
   }
 }
 
+export type FigureType = "illustration" | "microscopy" | "plot"
+
+export const figureTypes: { value: FigureType; label: string }[] = [
+  { value: "illustration", label: "Illustration" },
+  { value: "microscopy", label: "Microscopy" },
+  { value: "plot", label: "Plot / Chart" },
+]
+
+export interface ExternalArchive {
+  name: string
+  url: string
+  accessionId?: string
+}
+
+export interface MicroscopyMetadata {
+  specimen: { label: string; value: string }[]
+  acquisition: { label: string; value: string }[]
+}
+
+export interface StatComparison {
+  measure: string
+  conditionA: string
+  conditionB: string
+  test: string
+  pValue: string
+  significance: string
+}
+
+export interface DataLink {
+  type: "dataset" | "code" | "repository"
+  label: string
+  url: string
+}
+
+export interface PlotMetadata {
+  comparisons: StatComparison[]
+  dataLinks: DataLink[]
+}
+
 export interface Illustration {
   id: string
   title: string
@@ -97,6 +136,11 @@ export interface Illustration {
   authors: string[] // Keep for backward compatibility
   authorDetails: Author[]
   svgPath?: string // Path to SVG file in public/ directory
+  imagePath?: string // For raster images (microscopy/plots)
+  figureType?: FigureType // defaults to "illustration"
+  externalArchive?: ExternalArchive
+  microscopyMetadata?: MicroscopyMetadata
+  plotMetadata?: PlotMetadata
   createdDate: string
   doi?: string
   iconCount: number
@@ -135,6 +179,7 @@ export const illustrations: Illustration[] = [
       "Comprehensive diagram of major signal transduction pathways including MAPK/ERK, PI3K/Akt, JAK/STAT, Wnt, and apoptosis signaling cascades with detailed molecular interactions.",
     discipline: "Cell Biology",
     license: "CC BY-SA 3.0",
+    figureType: "illustration",
     authors: ["Roadnottaken"],
     authorDetails: [
       {
@@ -233,6 +278,7 @@ export const illustrations: Illustration[] = [
       "Comparative embryological diagram showing the developmental differences between protostome and deuterostome animals, including gastrulation, coelom formation, and body plan organization.",
     discipline: "Developmental Biology",
     license: "CC BY-SA 3.0",
+    figureType: "illustration",
     authors: ["YassineMrabet"],
     authorDetails: [
       {
@@ -348,6 +394,7 @@ export const illustrations: Illustration[] = [
       "Overview of the immune response showing key cellular and molecular components including T cell activation, complement activation, antigen processing, immunoglobulin production, and inflammatory signaling.",
     discipline: "Immunology",
     license: "CC BY-SA 4.0",
+    figureType: "illustration",
     authors: ["Nasonvassiliev"],
     authorDetails: [
       {
@@ -451,6 +498,127 @@ export const illustrations: Illustration[] = [
         journal: "Annual Review of Immunology",
         year: 2003,
         doi: "10.1146/annurev.immunol.21.120601.141117",
+      },
+    ],
+  },
+  {
+    id: "ecoli-iron-biosensor",
+    title: "E. coli Iron Biosensor — Confocal Fluorescence Microscopy",
+    description:
+      "Confocal fluorescence microscopy of E. coli BL21(DE3) expressing an iron biosensor (cpsfGFP/LSSmApple). Cells treated with iron chelator 2,2'-Bipyridine to measure biosensor response.",
+    discipline: "Microbiology",
+    license: "CC BY",
+    figureType: "microscopy",
+    authors: ["BioImage Archive Contributors"],
+    authorDetails: [
+      {
+        name: "BioImage Archive Contributors",
+        affiliation: "EMBL-EBI BioImage Archive",
+        website: "https://www.ebi.ac.uk/bioimage-archive/",
+      },
+    ],
+    imagePath: "/illustrations/microscopy-ecoli-biosensor.png",
+    externalArchive: {
+      name: "EMBL BioImage Archive",
+      url: "https://www.ebi.ac.uk/bioimage-archive/",
+      accessionId: "S-BIAD2396",
+    },
+    microscopyMetadata: {
+      specimen: [
+        { label: "Organism", value: "Escherichia coli BL21(DE3)" },
+        { label: "Construct / Label", value: "cpsfGFP / LSSmApple dual fluorescent iron biosensor" },
+        { label: "Treatment", value: "250 µM 2,2\u2019-Bipyridine (iron chelator), 24 h" },
+        { label: "Biological structure", value: "Whole bacterial cells, intracellular iron distribution" },
+      ],
+      acquisition: [
+        { label: "Instrument", value: "Olympus FV3000 confocal microscope" },
+        { label: "Objective", value: "60\u00D7 oil immersion, NA 1.42" },
+        { label: "Channels", value: "Ch1: cpsfGFP (Ex 488 nm / Em 500\u2013530 nm), Ch2: LSSmApple (Ex 488 nm / Em 600\u2013700 nm), Ch3: transmitted light" },
+        { label: "Image format", value: "1024\u00D71024 px, 12-bit, Olympus .oir" },
+        { label: "Pixel size / Scale", value: "0.103 µm/px (107 nm); scale bar = 10 µm" },
+      ],
+    },
+    createdDate: "2025-06-12",
+    iconCount: 4,
+    downloads: 0,
+    hasAiIcons: false,
+    currentVersion: "1.0",
+    versions: [
+      {
+        version: "1.0",
+        releaseDate: "2023-06-15",
+        changes: "Initial microscopy image submission with annotations",
+        isCurrentVersion: true,
+        reviews: [],
+      },
+    ],
+    reviewStatus: getReviewStatus([]),
+    bioicons: [],
+    usedIn: [
+      {
+        title: "Genetically Encoded Iron Biosensors for Live-Cell Imaging",
+        authors: "BioImage Archive Contributors",
+        journal: "BioImage Archive",
+        year: 2025,
+        doi: "10.6019/S-BIAD2396",
+      },
+    ],
+  },
+  {
+    id: "cytokine-expression-barplot",
+    title: "Pro-inflammatory Cytokine Expression — LPS Stimulation",
+    description:
+      "Bar plot of relative mRNA expression (fold change vs. control) for IL-6, TNF-α, and IL-1β after LPS stimulation in RAW 264.7 macrophages. Includes individual data points and significance brackets (Student's t-test).",
+    discipline: "Immunology",
+    license: "CC0",
+    figureType: "plot",
+    authors: ["Figures.Bio Demo"],
+    authorDetails: [
+      {
+        name: "Figures.Bio Demo",
+        affiliation: "Figures.Bio",
+        website: "https://figures.bio",
+      },
+    ],
+    svgPath: "/illustrations/cytokine-expression-barplot.svg",
+    externalArchive: {
+      name: "Zenodo",
+      url: "https://zenodo.org/",
+      accessionId: "10.5281/zenodo.12345",
+    },
+    plotMetadata: {
+      comparisons: [
+        { measure: "IL-6 mRNA expression", conditionA: "Control", conditionB: "LPS (100 ng/mL)", test: "Student's t-test", pValue: "< 0.001", significance: "***" },
+        { measure: "TNF-α mRNA expression", conditionA: "Control", conditionB: "LPS (100 ng/mL)", test: "Student's t-test", pValue: "= 0.031", significance: "*" },
+        { measure: "IL-1β mRNA expression", conditionA: "Control", conditionB: "LPS (100 ng/mL)", test: "Student's t-test", pValue: "= 0.001", significance: "**" },
+      ],
+      dataLinks: [
+        { type: "dataset", label: "Raw qPCR data (Ct values)", url: "https://zenodo.org/records/12345" },
+        { type: "code", label: "Analysis script (Python / matplotlib)", url: "https://github.com/example/lps-cytokine-analysis" },
+      ],
+    },
+    createdDate: "2024-01-10",
+    iconCount: 6,
+    downloads: 0,
+    hasAiIcons: false,
+    currentVersion: "1.0",
+    versions: [
+      {
+        version: "1.0",
+        releaseDate: "2024-01-10",
+        changes: "Initial plot submission with statistical annotations",
+        isCurrentVersion: true,
+        reviews: [],
+      },
+    ],
+    reviewStatus: getReviewStatus([]),
+    bioicons: [],
+    usedIn: [
+      {
+        title: "LPS-induced Cytokine Production in RAW 264.7 Macrophages",
+        authors: "Figures.Bio Demo",
+        journal: "Figures.Bio",
+        year: 2025,
       },
     ],
   },
